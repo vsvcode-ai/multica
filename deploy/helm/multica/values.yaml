@@ -33,6 +33,7 @@ images:
 #     --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 16)" \
 #     --from-literal=RESEND_API_KEY="" \
 #     --from-literal=GOOGLE_CLIENT_SECRET="" \
+#     --from-literal=OIDC_CLIENT_SECRET="" \
 #     --from-literal=CLOUDFRONT_PRIVATE_KEY="" \
 #     --from-literal=MULTICA_DEV_VERIFICATION_CODE=""
 #
@@ -43,6 +44,7 @@ images:
 #     --from-literal=DATABASE_URL="postgres://user:pass@host:5432/multica?sslmode=require" \
 #     --from-literal=RESEND_API_KEY="" \
 #     --from-literal=GOOGLE_CLIENT_SECRET="" \
+#     --from-literal=OIDC_CLIENT_SECRET="" \
 #     --from-literal=CLOUDFRONT_PRIVATE_KEY="" \
 #     --from-literal=MULTICA_DEV_VERIFICATION_CODE=""
 #
@@ -207,6 +209,15 @@ backend:
       url: ""
     googleClientId: ""
     googleRedirectUri: http://multica.dev.lan/auth/callback
+    # Generic OIDC login. Enabled when oidcIssuer and oidcClientId are set and
+    # OIDC_CLIENT_SECRET is present in the existing Secret.
+    oidcIssuer: ""
+    oidcClientId: ""
+    oidcRedirectUri: ""
+    oidcScopes: "openid email profile"
+    oidcLoginLabel: ""
+    oidcRequiredRole: ""
+    oidcRolesClaim: "roles"
     s3Bucket: ""
     s3Region: us-west-2
     cloudfrontDomain: ""

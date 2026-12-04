@@ -29,6 +29,10 @@ type AppConfig struct {
 	// toggle signup or wire Google OAuth.
 	AllowSignup    bool   `json:"allow_signup"`
 	GoogleClientID string `json:"google_client_id,omitempty"`
+	// OIDCLogin is the optional generic OIDC login (see oidc_login.go). Omitted
+	// unless OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are set and the
+	// issuer's discovery document is reachable.
+	OIDCLogin *oidcLoginConfig `json:"oidc_login,omitempty"`
 	// AllowPrivateCliCallback mirrors ALLOW_PRIVATE_CLI_CALLBACK so self-hosted
 	// deployments on a private LAN can explicitly opt in to RFC 1918 IPv4 CLI
 	// callbacks. Omitted when false so loopback-only remains the safe default.
@@ -148,6 +152,7 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 		AllowPrivateCliCallback:            os.Getenv("ALLOW_PRIVATE_CLI_CALLBACK") == "true",
 		WorkspaceCreationDisabled:          os.Getenv("DISABLE_WORKSPACE_CREATION") == "true",
 	}
+	config.OIDCLogin = publicOIDCLoginConfig(r.Context())
 	if h.Storage != nil {
 		config.CdnDomain = h.Storage.CdnDomain()
 	}

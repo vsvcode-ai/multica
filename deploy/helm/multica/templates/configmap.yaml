@@ -30,6 +30,13 @@ data:
   MULTICA_CLOUD_URL: {{ .Values.backend.config.cloud.url | quote }}
   GOOGLE_CLIENT_ID: {{ .Values.backend.config.googleClientId | quote }}
   GOOGLE_REDIRECT_URI: {{ .Values.backend.config.googleRedirectUri | quote }}
+  OIDC_ISSUER: {{ .Values.backend.config.oidcIssuer | quote }}
+  OIDC_CLIENT_ID: {{ .Values.backend.config.oidcClientId | quote }}
+  OIDC_REDIRECT_URI: {{ .Values.backend.config.oidcRedirectUri | quote }}
+  OIDC_SCOPES: {{ .Values.backend.config.oidcScopes | quote }}
+  OIDC_LOGIN_LABEL: {{ .Values.backend.config.oidcLoginLabel | quote }}
+  OIDC_REQUIRED_ROLE: {{ .Values.backend.config.oidcRequiredRole | quote }}
+  OIDC_ROLES_CLAIM: {{ .Values.backend.config.oidcRolesClaim | quote }}
   S3_BUCKET: {{ .Values.backend.config.s3Bucket | quote }}
   S3_REGION: {{ .Values.backend.config.s3Region | quote }}
   CLOUDFRONT_DOMAIN: {{ .Values.backend.config.cloudfrontDomain | quote }}

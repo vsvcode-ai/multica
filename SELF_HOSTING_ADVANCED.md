@@ -67,6 +67,23 @@ STARTTLS is used automatically when advertised by the server. Port 465 (SMTPS / 
 
 Changes take effect after restarting the backend / compose stack. The web UI reads `GOOGLE_CLIENT_ID` from `/api/config` at runtime, so no web rebuild is needed.
 
+### Generic OIDC Login (Optional)
+
+Adds a "sign in with your company account" button next to Google login, using any OpenID Connect provider (for example Keycloak). The server uses the authorization code flow with PKCE, discovers endpoints from `OIDC_ISSUER`, and verifies the ID token signature (RS256) against the provider's JWKS. Only accounts whose ID token has `email_verified=true` can sign in.
+
+| Variable | Description |
+|----------|-------------|
+| `OIDC_ISSUER` | Issuer URL (e.g. `https://auth.example.com/realms/company`); `/.well-known/openid-configuration` must be reachable from the backend |
+| `OIDC_CLIENT_ID` | Confidential client ID |
+| `OIDC_CLIENT_SECRET` | Client secret |
+| `OIDC_REDIRECT_URI` | Callback URL registered at the provider (e.g. `https://app.example.com/auth/callback`) |
+| `OIDC_SCOPES` | Requested scopes (default `openid email profile`) |
+| `OIDC_LOGIN_LABEL` | Button label (default `公司账号登录`) |
+| `OIDC_REQUIRED_ROLE` | If set, the ID token must carry this role, otherwise sign-in is rejected (default: no check) |
+| `OIDC_ROLES_CLAIM` | Name of the string-array claim holding roles (default `roles`) |
+
+The button only appears when `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are all set and discovery succeeds. The web UI reads the config from `/api/config` at runtime, so no web rebuild is needed. Linking to `/login?sso=oidc` starts the OIDC redirect immediately (useful from a company portal). Email-code login stays available as a fallback.
+
 ### Signup Controls (Optional)
 
 | Variable | Description |
