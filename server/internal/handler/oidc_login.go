@@ -22,12 +22,14 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/multica-ai/multica/server/internal/analytics"
 	"github.com/multica-ai/multica/server/internal/auth"
 	"github.com/multica-ai/multica/server/internal/logger"
 	obsmetrics "github.com/multica-ai/multica/server/internal/metrics"
+	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 )
 
@@ -426,6 +428,14 @@ func (h *Handler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to generate token")
 		return
 	}
+	if target := strings.TrimSpace(os.Getenv("OIDC_DEFAULT_WORKSPACE_ID")); target != "" {
+		user, err = h.joinOIDCWorkspace(r.Context(), user, target)
+		if err != nil {
+			slog.Error("oidc workspace enrollment failed", append(logger.RequestAttrs(r), "error", err, "workspace_id", target)...)
+			writeError(w, http.StatusInternalServerError, "failed to join the configured workspace")
+			return
+		}
+	}
 	if err := auth.SetAuthCookies(w, tokenString); err != nil {
 		slog.Warn("failed to set auth cookies", "error", err)
 	}
@@ -436,4 +446,39 @@ func (h *Handler) OIDCLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("user logged in via oidc", append(logger.RequestAttrs(r), "user_id", uuidToString(user.ID), "email", user.Email)...)
 	writeJSON(w, http.StatusOK, LoginResponse{Token: tokenString, User: h.userToResponse(user)})
+}
+
+// joinOIDCWorkspace is only configured for role-gated self-hosted SSO.
+// Serialize concurrent sign-ins and keep the workspace role of existing members.
+func (h *Handler) joinOIDCWorkspace(ctx context.Context, user db.User, target string) (db.User, error) {
+	if strings.TrimSpace(os.Getenv("OIDC_REQUIRED_ROLE")) == "" || h.Entitlements != nil || h.seatCapacityEnabled() {
+		return user, errors.New("default workspace requires role-gated self-hosted OIDC")
+	}
+	workspaceID, err := util.ParseUUID(target)
+	if err != nil {
+		return user, err
+	}
+	tx, err := h.TxStarter.Begin(ctx)
+	if err != nil {
+		return user, err
+	}
+	defer tx.Rollback(ctx)
+	q := h.Queries.WithTx(tx)
+	if err := q.LockWorkspaceMemberAdmission(ctx, workspaceID); err != nil {
+		return user, err
+	}
+	_, err = q.GetMemberByUserAndWorkspace(ctx, db.GetMemberByUserAndWorkspaceParams{UserID: user.ID, WorkspaceID: workspaceID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		_, err = q.CreateMember(ctx, db.CreateMemberParams{UserID: user.ID, WorkspaceID: workspaceID, Role: "member"})
+	}
+	if err != nil {
+		return user, err
+	}
+	if !user.OnboardedAt.Valid {
+		user, err = q.MarkUserOnboarded(ctx, user.ID)
+		if err != nil {
+			return user, err
+		}
+	}
+	return user, tx.Commit(ctx)
 }

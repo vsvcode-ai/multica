@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/multica-ai/multica/server/internal/testutil"
 )
 
 // fakeIdP is a minimal OIDC provider: discovery, JWKS and a token endpoint that
@@ -169,5 +170,40 @@ func TestPublicOIDCLoginConfig(t *testing.T) {
 	t.Setenv("OIDC_CLIENT_SECRET", "")
 	if publicOIDCLoginConfig(t.Context()) != nil {
 		t.Fatal("config must be hidden when the client secret is missing")
+	}
+}
+
+func TestOIDCDefaultWorkspace(t *testing.T) {
+	p := newFakeIdP(t)
+	oidcTestSetup(t, p, "multica_user")
+	suffix := time.Now().UnixNano()
+	ws := dbfx.Insert(t, "workspace", testutil.Cols{"name": "SSO enrollment", "slug": fmt.Sprintf("sso-enroll-%d", suffix)})
+	t.Setenv("OIDC_DEFAULT_WORKSPACE_ID", ws)
+	email := fmt.Sprintf("sso-enroll-%d@example.com", suffix)
+	dbfx.Cleanup(t, `DELETE FROM "user" WHERE email=$1`, email)
+	p.claims = func(iss string) jwt.MapClaims { return baseClaims(iss, email) }
+	for _, role := range []string{"member", "owner"} {
+		if role == "owner" {
+			dbfx.Exec(t, `UPDATE member SET role='owner' WHERE workspace_id=$1`, ws)
+		}
+		rec := callOIDC(t)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("login failed: %d %s", rec.Code, rec.Body.String())
+		}
+		if n := dbfx.Count(t, `SELECT count(*) FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.workspace_id=$1 AND m.role=$2 AND u.email=$3 AND u.onboarded_at IS NOT NULL`, ws, role, email); n != 1 {
+			t.Fatalf("expected one onboarded %s, got %d", role, n)
+		}
+	}
+	denied := fmt.Sprintf("sso-denied-%d@example.com", suffix)
+	p.claims = func(iss string) jwt.MapClaims { c := baseClaims(iss, denied); c["roles"] = []string{}; return c }
+	if rec := callOIDC(t); rec.Code != http.StatusForbidden {
+		t.Fatalf("missing role returned %d", rec.Code)
+	}
+	p.claims = func(iss string) jwt.MapClaims { c := baseClaims(iss, denied); c["email_verified"] = false; return c }
+	if rec := callOIDC(t); rec.Code != http.StatusForbidden {
+		t.Fatalf("unverified email returned %d", rec.Code)
+	}
+	if n := dbfx.Count(t, `SELECT count(*) FROM member WHERE workspace_id=$1`, ws); n != 1 {
+		t.Fatalf("unexpected membership count: %d", n)
 	}
 }

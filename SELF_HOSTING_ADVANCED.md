@@ -79,6 +79,7 @@ Adds a "sign in with your company account" button next to Google login, using an
 | `OIDC_REDIRECT_URI` | Callback URL registered at the provider (e.g. `https://app.example.com/auth/callback`) |
 | `OIDC_SCOPES` | Requested scopes (default `openid email profile`) |
 | `OIDC_LOGIN_LABEL` | Button label (default `公司账号登录`) |
+| `OIDC_DEFAULT_WORKSPACE_ID` | Optional self-hosted workspace UUID. With a required OIDC role and verified email, company sign-in adds the user as a member and completes workspace onboarding. Existing roles are preserved. |
 | `OIDC_REQUIRED_ROLE` | If set, the ID token must carry this role, otherwise sign-in is rejected (default: no check) |
 | `OIDC_ROLES_CLAIM` | Name of the string-array claim holding roles (default `roles`) |
 

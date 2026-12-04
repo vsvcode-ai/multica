@@ -217,6 +217,7 @@ backend:
     oidcScopes: "openid email profile"
     oidcLoginLabel: ""
     oidcRequiredRole: ""
+    oidcDefaultWorkspaceID: ""
     oidcRolesClaim: "roles"
     s3Bucket: ""
     s3Region: us-west-2

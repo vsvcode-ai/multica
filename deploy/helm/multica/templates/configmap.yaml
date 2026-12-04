@@ -36,6 +36,7 @@ data:
   OIDC_SCOPES: {{ .Values.backend.config.oidcScopes | quote }}
   OIDC_LOGIN_LABEL: {{ .Values.backend.config.oidcLoginLabel | quote }}
   OIDC_REQUIRED_ROLE: {{ .Values.backend.config.oidcRequiredRole | quote }}
+  OIDC_DEFAULT_WORKSPACE_ID: {{ .Values.backend.config.oidcDefaultWorkspaceID | quote }}
   OIDC_ROLES_CLAIM: {{ .Values.backend.config.oidcRolesClaim | quote }}
   S3_BUCKET: {{ .Values.backend.config.s3Bucket | quote }}
   S3_REGION: {{ .Values.backend.config.s3Region | quote }}
