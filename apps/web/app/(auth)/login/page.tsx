@@ -27,6 +27,7 @@ import { Button } from "@multica/ui/components/ui/button";
 import { Loader2 } from "@multica/ui/icons";
 import { CliCallbackError } from "@/features/auth/cli-callback-error";
 import { setLoggedInCookie } from "@/features/auth/auth-cookie";
+import { timeCompanyLogin } from "@/features/auth/company-login-timing";
 import Link from "next/link";
 import {
   LoginPage,
@@ -215,26 +216,57 @@ function LoginPageContent() {
   // `/login?sso=oidc` (e.g. from the company portal) starts the OIDC redirect
   // right away for visitors who are not signed in. Signed-in visitors take the
   // normal redirect above. The ref keeps StrictMode from starting it twice.
-  const ssoRequested = searchParams.get("sso") === "oidc";
+  const ssoRequested = searchParams.get("sso") === "oidc" && !isDesktopHandoff && cliCallbackRaw === null;
+  const recovering = useAuthStore((state) => state.status === "recovering");
+  const [ssoFailed, setSsoFailed] = useState(false);
+  useEffect(() => {
+    if (!ssoRequested) return;
+    timeCompanyLogin("entry");
+    const timeout = window.setTimeout(() => setSsoFailed(true), 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [ssoRequested]);
   const ssoStartedRef = useRef(false);
   const oidcRedirectUri =
     typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : "";
   useEffect(() => {
-    if (!ssoRequested || ssoStartedRef.current) return;
+    if (!ssoRequested || ssoStartedRef.current || ssoFailed) return;
     if (!oidcLogin || isLoading || user) return;
-    if (isDesktopHandoff || cliCallbackRaw !== null) return;
     ssoStartedRef.current = true;
     startOidcAuthorization(oidcLogin, oidcRedirectUri, oidcStatePayload)
       .then((url) => {
         // eslint-disable-next-line no-restricted-syntax -- web OAuth redirect
-        window.location.href = url;
+        timeCompanyLogin("authorize");
+        window.location.replace(url);
       })
       .catch(() => {
-        ssoStartedRef.current = false;
+        setSsoFailed(true);
       });
     // oidcStatePayload is derived from nextUrl above; list the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ssoRequested, oidcLogin, isLoading, user, isDesktopHandoff, cliCallbackRaw, nextUrl, oidcRedirectUri]);
+  }, [ssoRequested, ssoFailed, oidcLogin, isLoading, user, isDesktopHandoff, cliCallbackRaw, nextUrl, oidcRedirectUri]);
+
+  if (ssoRequested) {
+    const failed = ssoFailed || (!user && (recovering || configStatus === "error" || (configStatus === "ready" && !oidcLogin)));
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Card className="w-full max-w-sm">
+          <CardContent className="flex flex-col items-center gap-4 py-8">
+            {failed ? (
+              <>
+                <p role="alert">{t(($) => $.web.callback.login_failed)}</p>
+                <Button onClick={() => window.location.reload()}>{t(($) => $.desktop.recovery.retry)}</Button>
+              </>
+            ) : (
+              <p role="status" className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t(($) => $.web.callback.company_signing_in)}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (awaitingPrivateCliConfig) {
     return (

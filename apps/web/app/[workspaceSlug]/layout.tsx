@@ -1,5 +1,6 @@
 "use client";
 
+import { timeCompanyLogin } from "@/features/auth/company-login-timing";
 import { use, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
@@ -52,6 +53,10 @@ export default function WorkspaceLayout({
     ...workspaceBySlugOptions(workspaceSlug),
     enabled: !!user,
   });
+
+  useEffect(() => {
+    if (workspace && user?.onboarded_at && !isAuthLoading) timeCompanyLogin("workspace");
+  }, [workspace, user, isAuthLoading]);
 
   // Sync routed workspace identity during render so the first child request has
   // the correct workspace header. Gate this global write on the live pathname:

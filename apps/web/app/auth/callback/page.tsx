@@ -31,6 +31,7 @@ import { useT } from "@multica/views/i18n";
 import { Loader2 } from "@multica/ui/icons";
 import { CliCallbackError } from "@/features/auth/cli-callback-error";
 import { setLoggedInCookie } from "@/features/auth/auth-cookie";
+import { timeCompanyLogin } from "@/features/auth/company-login-timing";
 import { resolveOidcPostLoginDestination } from "./oidc-post-login";
 import { callbackErrorFrom, type CallbackError } from "./callback-error";
 
@@ -144,9 +145,11 @@ function CallbackContent() {
             setError(callbackErrorFrom(err));
           });
       } else {
+        timeCompanyLogin("callback");
         loginWithOidc(oidcParams)
           .then(async (loggedInUser) => {
-            router.push(await resolveOidcPostLoginDestination(qc, loggedInUser, oidcNext));
+            timeCompanyLogin("session");
+            router.replace(await resolveOidcPostLoginDestination(qc, loggedInUser, oidcNext));
           })
           .catch((err) => {
             authLogger.error("Web OIDC callback failed", err);

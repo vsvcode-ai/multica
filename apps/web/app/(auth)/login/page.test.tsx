@@ -123,6 +123,23 @@ describe("LoginPage", () => {
     },
   );
 
+  it("keeps the email form out of company sign-in while auth initializes", () => {
+    authStateRef.state.isLoading = true;
+    configStore.setState({ configStatus: "loading" });
+    searchParamsState.params = new URLSearchParams({ sso: "oidc" });
+    render(<LoginPage />, { wrapper: createWrapper() });
+    expect(screen.getByRole("status")).toHaveTextContent("Signing in with your company account");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("offers recovery when company login configuration is unavailable", () => {
+    configStore.setState({ configStatus: "error" });
+    searchParamsState.params = new URLSearchParams({ sso: "oidc" });
+    render(<LoginPage />, { wrapper: createWrapper() });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("blocks an explicitly empty CLI callback", () => {
     searchParamsState.params = new URLSearchParams({ cli_callback: "" });
     render(<LoginPage />, { wrapper: createWrapper() });
