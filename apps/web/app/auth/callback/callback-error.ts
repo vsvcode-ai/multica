@@ -12,7 +12,9 @@ export type CallbackError =
         | "signup_prohibited"
         | "email_not_allowed"
         | "google_account_no_email"
-        | "oauth_code_invalid";
+        | "oauth_code_invalid"
+        | "oidc_email_unverified"
+        | "oidc_role_missing";
     }
   | { kind: "raw"; text: string };
 
@@ -34,6 +36,10 @@ export function callbackErrorFrom(err: unknown): CallbackError {
       return { kind: "google_account_no_email" };
     case "oauth_code_invalid":
       return { kind: "oauth_code_invalid" };
+    case "oidc_email_unverified":
+      return { kind: "oidc_email_unverified" };
+    case "oidc_role_missing":
+      return { kind: "oidc_role_missing" };
     default:
       break;
   }

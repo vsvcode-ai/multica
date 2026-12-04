@@ -1478,6 +1478,23 @@ export class ApiClient {
     });
   }
 
+  async oidcLogin(params: {
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+    nonce: string;
+  }): Promise<LoginResponse> {
+    return this.fetch("/auth/oidc", {
+      method: "POST",
+      body: JSON.stringify({
+        code: params.code,
+        redirect_uri: params.redirectUri,
+        code_verifier: params.codeVerifier,
+        nonce: params.nonce,
+      }),
+    });
+  }
+
   async logout(): Promise<void> {
     await this.fetch("/auth/logout", { method: "POST" });
   }

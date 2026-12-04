@@ -32,7 +32,9 @@ import {
   LoginPage,
   validateCliCallback,
   buildDesktopCallbackUrl,
+  startOidcAuthorization,
   type GoogleOAuthStateMetadata,
+  type OidcOAuthStateMetadata,
 } from "@multica/views/auth";
 import { useT } from "@multica/views/i18n";
 
@@ -67,6 +69,7 @@ function LoginPageContent() {
   const qc = useQueryClient();
   const { t } = useT("auth");
   const googleClientId = useConfigStore((state) => state.googleClientId);
+  const oidcLogin = useConfigStore((state) => state.oidcLogin);
   const allowPrivateCliCallback = useConfigStore(
     (state) => state.allowPrivateCliCallback,
   );
@@ -202,6 +205,37 @@ function LoginPageContent() {
       : {}),
   };
 
+  // Same metadata as Google, minus the desktop handoff (not offered for OIDC).
+  const oidcStatePayload: OidcOAuthStateMetadata = {
+    ...(nextUrl ? { next: nextUrl } : {}),
+    ...(cliCallbackRaw && isValidCliCallback ? { cliCallback: cliCallbackRaw } : {}),
+    ...(cliCallbackRaw && isValidCliCallback && cliState ? { cliState } : {}),
+  };
+
+  // `/login?sso=oidc` (e.g. from the company portal) starts the OIDC redirect
+  // right away for visitors who are not signed in. Signed-in visitors take the
+  // normal redirect above. The ref keeps StrictMode from starting it twice.
+  const ssoRequested = searchParams.get("sso") === "oidc";
+  const ssoStartedRef = useRef(false);
+  const oidcRedirectUri =
+    typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : "";
+  useEffect(() => {
+    if (!ssoRequested || ssoStartedRef.current) return;
+    if (!oidcLogin || isLoading || user) return;
+    if (isDesktopHandoff || cliCallbackRaw !== null) return;
+    ssoStartedRef.current = true;
+    startOidcAuthorization(oidcLogin, oidcRedirectUri, oidcStatePayload)
+      .then((url) => {
+        // eslint-disable-next-line no-restricted-syntax -- web OAuth redirect
+        window.location.href = url;
+      })
+      .catch(() => {
+        ssoStartedRef.current = false;
+      });
+    // oidcStatePayload is derived from nextUrl above; list the inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ssoRequested, oidcLogin, isLoading, user, isDesktopHandoff, cliCallbackRaw, nextUrl, oidcRedirectUri]);
+
   if (awaitingPrivateCliConfig) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -278,6 +312,15 @@ function LoginPageContent() {
               clientId: googleClientId,
               redirectUri: `${window.location.origin}/auth/callback`,
               statePayload: googleStatePayload,
+            }
+          : undefined
+      }
+      oidc={
+        oidcLogin
+          ? {
+              ...oidcLogin,
+              redirectUri: oidcRedirectUri,
+              statePayload: oidcStatePayload,
             }
           : undefined
       }

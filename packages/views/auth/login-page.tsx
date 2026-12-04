@@ -35,6 +35,11 @@ import {
   type GoogleOAuthStateMetadata,
 } from "./google-oauth-state";
 
+import {
+  startOidcAuthorization,
+  type OidcOAuthStateMetadata,
+} from "./oidc-oauth-state";
+
 export { validateCliCallback, formatCliCallbackHost, redirectToCliCallback };
 
 // Types
@@ -44,6 +49,17 @@ interface GoogleAuthConfig {
   redirectUri: string;
   /** Metadata stored in browser sessionStorage bound to the random OAuth CSRF state. */
   statePayload?: GoogleOAuthStateMetadata;
+}
+
+interface OidcAuthConfig {
+  authorizeUrl: string;
+  clientId: string;
+  scopes?: string;
+  /** Button label from the server config (e.g. the company account name). */
+  label: string;
+  redirectUri: string;
+  /** Metadata stored in sessionStorage bound to the random OIDC state. */
+  statePayload?: OidcOAuthStateMetadata;
 }
 
 interface CliCallbackConfig {
@@ -61,6 +77,8 @@ interface LoginPageProps {
   onSuccess: () => void;
   /** Google OAuth config. Omit to disable Google login. */
   google?: GoogleAuthConfig;
+  /** Generic OIDC login config. Omit to hide the button. */
+  oidc?: OidcAuthConfig;
   /** CLI callback config for authorizing CLI tools. */
   cliCallback?: CliCallbackConfig;
   /** Called after a token is obtained (e.g. to set cookies). */
@@ -80,6 +98,7 @@ export function LoginPage({
   logo,
   onSuccess,
   google,
+  oidc,
   cliCallback,
   onTokenObtained,
   onGoogleLogin,
@@ -290,6 +309,21 @@ export function LoginPage({
     window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   };
 
+  const handleOidcLogin = async () => {
+    if (!oidc) return;
+    try {
+      const url = await startOidcAuthorization(
+        oidc,
+        oidc.redirectUri,
+        oidc.statePayload,
+      );
+      // eslint-disable-next-line no-restricted-syntax -- web OAuth redirect
+      window.location.href = url;
+    } catch {
+      setError(t(($) => $.errors.server_unreachable));
+    }
+  };
+
   // CLI confirm step
 
   if (step === "cli_confirm" && existingUser && cliCallback) {
@@ -464,6 +498,18 @@ export function LoginPage({
                 />
               </svg>
               {t(($) => $.signin.google)}
+            </Button>
+          )}
+          {oidc && (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              size="lg"
+              onClick={handleOidcLogin}
+              disabled={loading}
+            >
+              {oidc.label}
             </Button>
           )}
           {extra && <div className="w-full pt-1 text-center">{extra}</div>}

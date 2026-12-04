@@ -1054,6 +1054,8 @@ export interface AppConfigResponse {
   cdn_signed?: boolean;
   allow_signup: boolean;
   google_client_id?: string;
+  /** Generic OIDC login; absent unless the deployment configures it. */
+  oidc_login?: { authorize_url: string; client_id: string; label?: string; scopes?: string };
   /** Whether this deployment explicitly opts in to RFC 1918 IPv4 CLI callbacks
    * (self-host LAN only; off by default so only loopback callbacks are allowed). */
   allow_private_cli_callback?: boolean;
@@ -1369,6 +1371,15 @@ export const AppConfigSchema = z.object({
   cdn_signed: BooleanWithDefaultSchema(false),
   allow_signup: BooleanWithDefaultSchema(true),
   google_client_id: OptionalStringSchema,
+  oidc_login: z
+    .object({
+      authorize_url: z.string(),
+      client_id: z.string(),
+      label: OptionalStringSchema,
+      scopes: OptionalStringSchema,
+    })
+    .optional()
+    .catch(undefined),
   allow_private_cli_callback: BooleanWithDefaultSchema(false).optional(),
   posthog_key: OptionalStringSchema,
   posthog_host: OptionalStringSchema,

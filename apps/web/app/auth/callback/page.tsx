@@ -14,6 +14,8 @@ import {
   validateCliCallback,
   redirectToCliCallback,
   peekGoogleOAuthState,
+  peekOidcOAuthState,
+  consumeOidcOAuthState,
   consumeGoogleOAuthState,
   buildDesktopCallbackUrl,
 } from "@multica/views/auth";
@@ -29,6 +31,7 @@ import { useT } from "@multica/views/i18n";
 import { Loader2 } from "@multica/ui/icons";
 import { CliCallbackError } from "@/features/auth/cli-callback-error";
 import { setLoggedInCookie } from "@/features/auth/auth-cookie";
+import { resolveOidcPostLoginDestination } from "./oidc-post-login";
 import { callbackErrorFrom, type CallbackError } from "./callback-error";
 
 const authLogger = createLogger("auth.callback");
@@ -51,6 +54,7 @@ function CallbackContent() {
   const searchParams = useSearchParams();
   const qc = useQueryClient();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
+  const loginWithOidc = useAuthStore((s) => s.loginWithOidc);
   const allowPrivateCliCallback = useConfigStore(
     (s) => s.allowPrivateCliCallback,
   );
@@ -89,6 +93,69 @@ function CallbackContent() {
     }
 
     const stateParam = searchParams.get("state");
+    // The OIDC login stores its state under a separate key, so a matching
+    // entry identifies the provider; anything else falls through to Google.
+    const oidcPeeked = peekOidcOAuthState(stateParam);
+    if (oidcPeeked) {
+      if (
+        oidcPeeked.cliCallback &&
+        !validateCliCallback(oidcPeeked.cliCallback, {
+          allowPrivateIps: allowPrivateCliCallback,
+        }) &&
+        (configStatus === "idle" || configStatus === "loading") &&
+        validateCliCallback(oidcPeeked.cliCallback, { allowPrivateIps: true })
+      ) {
+        return;
+      }
+      exchangedCodeRef.current = code;
+      const oidcState = consumeOidcOAuthState(stateParam);
+      if (!oidcState) {
+        setError({ kind: "invalid_state" });
+        return;
+      }
+      const oidcNext = sanitizeNextUrl(oidcState.next ?? null);
+      const oidcCli = oidcState.cliCallback ?? null;
+      if (
+        oidcCli !== null &&
+        !validateCliCallback(oidcCli, { allowPrivateIps: allowPrivateCliCallback })
+      ) {
+        setError({ kind: "invalid_cli_callback" });
+        return;
+      }
+      const oidcParams = {
+        code,
+        redirectUri: `${window.location.origin}/auth/callback`,
+        codeVerifier: oidcState.codeVerifier,
+        nonce: oidcState.nonce,
+      };
+      if (oidcCli) {
+        api
+          .oidcLogin(oidcParams)
+          .then(({ token, user }) => {
+            setPendingCliAuth({
+              token,
+              email: user?.email ?? "",
+              callbackUrl: oidcCli,
+              cliState: oidcState.cliState ?? "",
+            });
+          })
+          .catch((err) => {
+            authLogger.error("CLI OIDC callback failed", err);
+            setError(callbackErrorFrom(err));
+          });
+      } else {
+        loginWithOidc(oidcParams)
+          .then(async (loggedInUser) => {
+            router.push(await resolveOidcPostLoginDestination(qc, loggedInUser, oidcNext));
+          })
+          .catch((err) => {
+            authLogger.error("Web OIDC callback failed", err);
+            setError(callbackErrorFrom(err));
+          });
+      }
+      return;
+    }
+
     const peeked = peekGoogleOAuthState(stateParam);
     if (!peeked) {
       exchangedCodeRef.current = code;
@@ -219,6 +286,7 @@ function CallbackContent() {
   }, [
     searchParams,
     loginWithGoogle,
+    loginWithOidc,
     router,
     qc,
     allowPrivateCliCallback,
@@ -250,6 +318,10 @@ function CallbackContent() {
         return t(($) => $.web.callback.google_account_no_email);
       case "oauth_code_invalid":
         return t(($) => $.web.callback.oauth_code_invalid);
+      case "oidc_email_unverified":
+        return t(($) => $.web.callback.oidc_email_unverified);
+      case "oidc_role_missing":
+        return t(($) => $.web.callback.oidc_role_missing);
     }
   })();
 

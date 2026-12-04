@@ -4,6 +4,13 @@ import type { DaemonConfigStatus, DaemonSetupTarget } from "../runtimes/commands
 
 export type AppConfigLoadStatus = "idle" | "loading" | "ready" | "error";
 
+export interface OidcLoginConfig {
+  authorizeUrl: string;
+  clientId: string;
+  label: string;
+  scopes: string;
+}
+
 interface ConfigState {
   configStatus: AppConfigLoadStatus;
   cdnDomain: string;
@@ -14,6 +21,8 @@ interface ConfigState {
   cdnSigned: boolean;
   allowSignup: boolean;
   googleClientId: string;
+  // Generic OIDC login (null when the deployment does not configure it).
+  oidcLogin: OidcLoginConfig | null;
   // Explicit self-host opt-in for RFC 1918 IPv4 CLI callback hosts. Defaults
   // to false so only loopback hosts (localhost, 127.0.0.1, [::1]) are accepted.
   allowPrivateCliCallback: boolean;
@@ -64,6 +73,7 @@ interface ConfigState {
   setAuthConfig: (config: {
     allowSignup: boolean;
     googleClientId?: string;
+    oidcLogin?: OidcLoginConfig | null;
     allowPrivateCliCallback?: boolean;
     workspaceCreationDisabled?: boolean;
     vcsIntegrationAvailable?: boolean;
@@ -91,6 +101,7 @@ export const configStore = createStore<ConfigState>((set) => ({
   cdnSigned: false,
   allowSignup: true,
   googleClientId: "",
+  oidcLogin: null,
   allowPrivateCliCallback: false,
   daemonServerUrl: "",
   daemonAppUrl: "",
@@ -112,6 +123,7 @@ export const configStore = createStore<ConfigState>((set) => ({
   setAuthConfig: ({
     allowSignup,
     googleClientId = "",
+    oidcLogin = null,
     allowPrivateCliCallback = false,
     workspaceCreationDisabled = false,
     vcsIntegrationAvailable = false,
@@ -119,6 +131,7 @@ export const configStore = createStore<ConfigState>((set) => ({
     set({
       allowSignup,
       googleClientId,
+      oidcLogin,
       allowPrivateCliCallback,
       workspaceCreationDisabled,
       vcsIntegrationAvailable,
